@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel | Feroz Chapterz</title>
+
+  <style>
+    body {
+      background: #0d1117;
+      color: #f0f6fc;
+      font-family: "Segoe UI", Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #161b22;
+      padding: 1rem;
+      border-bottom: 1px solid #00bcd4;
+    }
+
+    .logo svg {
+      height: 40px;
+    }
+
+    .panel {
+      background: #161b22;
+      padding: 1.5rem;
+      border-radius: 8px;
+      max-width: 700px;
+      margin: 2rem auto;
+      box-shadow: 0 0 10px rgba(0,0,0,0.4);
+    }
+
+    h2 {
+      text-align: center;
+      color: #00bcd4;
+      margin-bottom: 1.5rem;
+    }
+
+    select, input, textarea {
+      width: 100%;
+      margin-bottom: 1rem;
+      padding: 0.8rem;
+      border: none;
+      border-radius: 5px;
+      background: #0d1117;
+      color: #f0f6fc;
+    }
+
+    button {
+      padding: 0.7rem 1.2rem;
+      border: none;
+      border-radius: 5px;
+      background: #00bcd4;
+      color: #0d1117;
+      font-weight: bold;
+      cursor: pointer;
+      margin-right: 0.3rem;
+      transition: background 0.2s ease;
+    }
+
+    button:hover {
+      background: #0097a7;
+    }
+
+    .article-item {
+      background: #1c2128;
+      padding: 1rem;
+      border-radius: 5px;
+      margin: 0.8rem 0;
+    }
+
+    .article-actions {
+      margin-top: 0.5rem;
+    }
+
+    #msg {
+      text-align: center;
+      margin-top: 1rem;
+    }
+
+    footer {
+      text-align: center;
+      padding: 1rem;
+      color: #999;
+      background: #161b22;
+      border-top: 1px solid #00bcd4;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <svg width="180" height="40" viewBox="0 0 180 40" xmlns="http://www.w3.org/2000/svg">
+        <rect width="180" height="40" fill="none"/>
+        <text x="0" y="28" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#f0f6fc" font-weight="700">Feroz</text>
+        <text x="85" y="28" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#00bcd4" font-weight="700">Chapterz</text>
+        <line x1="0" y1="35" x2="180" y2="35" stroke="#00bcd4" stroke-width="2" opacity="0.6"/>
+      </svg>
+    </div>
+  </header>
+
+  <div class="panel">
+    <h2>🛠️ Manage Feroz Chapterz</h2>
+
+    <form id="uploadForm">
+      <input type="text" id="title" placeholder="Article Title" required />
+      <textarea id="content" rows="4" placeholder="Write your content here..." required></textarea>
+      <select id="category" required>
+        <option value="general">General</option>
+        <option value="tips">Tips & Tricks</option>
+        <option value="news">Cyber News</option>
+      </select>
+      <button type="submit">Upload Article</button>
+    </form>
+
+    <p id="msg"></p>
+    <hr style="margin: 2rem 0; border: 1px solid #333;" />
+
+    <h3>📜 Current Articles</h3>
+    <div id="articleList">Loading articles...</div>
+  </div>
+
+  <footer>
+    <p>© 2025 Feroz Chapterz Admin Panel</p>
+  </footer>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { 
+      getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, query, orderBy 
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAp_JVZrFUmrxLwOxEuxrPooJsqr7vrC0U",
+      authDomain: "feroz-chapterz.firebaseapp.com",
+      projectId: "feroz-chapterz",
+      storageBucket: "feroz-chapterz.firebasestorage.app",
+      messagingSenderId: "744918665983",
+      appId: "1:744918665983:web:577da324cc6437adbd1aca"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const ref = collection(db, "articles");
+
+    const form = document.getElementById("uploadForm");
+    const msg = document.getElementById("msg");
+    const list = document.getElementById("articleList");
+
+    // Live view of all articles
+    const q = query(ref, orderBy("createdAt", "desc"));
+    onSnapshot(q, snapshot => {
+      list.innerHTML = "";
+      if (snapshot.empty) {
+        list.innerHTML = "<p>No articles yet.</p>";
+        return;
+      }
+
+      snapshot.forEach(docSnap => {
+        const d = docSnap.data();
+        const id = docSnap.id;
+        const div = document.createElement("div");
+        div.classList.add("article-item");
+        div.innerHTML = `
+          <h4>${d.title} <span style="color:#00bcd4;">[${d.category}]</span></h4>
+          <p>${d.content}</p>
+          <div class="article-actions">
+            <button onclick="editArticle('${id}','${encodeURIComponent(d.title)}','${encodeURIComponent(d.content)}','${d.category}')">✏️ Edit</button>
+            <button onclick="deleteArticle('${id}')">🗑️ Delete</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    });
+
+    // Add new article
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const title = document.getElementById("title").value.trim();
+      const content = document.getElementById("content").value.trim();
+      const category = document.getElementById("category").value;
+
+      try {
+        await addDoc(ref, {
+          title,
+          content,
+          category,
+          createdAt: new Date().toISOString()
+        });
+        msg.textContent = "✅ Article uploaded successfully!";
+        msg.style.color = "lightgreen";
+        form.reset();
+      } catch (error) {
+        console.error(error);
+        msg.textContent = "❌ Upload failed.";
+        msg.style.color = "red";
+      }
+    });
+
+    window.deleteArticle = async id => {
+      if (confirm("Delete this article?")) await deleteDoc(doc(db, "articles", id));
+    };
+
+    window.editArticle = async (id, title, content, category) => {
+      const newTitle = prompt("Edit Title:", decodeURIComponent(title));
+      const newContent = prompt("Edit Content:", decodeURIComponent(content));
+      const newCategory = prompt("Edit Category (general/tips/news):", category);
+      if (newTitle && newContent && newCategory) {
+        await updateDoc(doc(db, "articles", id), {
+          title: newTitle,
+          content: newContent,
+          category: newCategory
+        });
+      }
+    };
+  </script>
+</body>
+</html>
